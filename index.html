@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mijello Mission Gold Watercolor Chart</title>
+    <style>
+        :root {
+            /* --- [關鍵設定] 雪碧圖參數 (Mijello) --- */
+            /* 寬 1000px (5格) -> 單格 200px */
+            /* 總數 126 色 -> 需要 26 列 (25列 x 5 = 125, 第 126 色在第 26 列) */
+            --sprite-cols: 5;
+            --sprite-rows: 25;
+            
+            /* --- 卡片視覺設定 --- */
+            --bg-color: #f4f7f6;
+            --primary-color: #2c3e50;
+            --card-radius: 12px;
+            /* 根據圖片比例 200px 寬 / 約 112px 高，設定適合的比例 */
+            --swatch-ratio: 2 / 1.1; 
+            --zoom-tolerance: 1.05; /* 2% 放大容錯，消除白邊 */
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--primary-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* --- Header --- */
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+            padding: 30px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+        }
+
+        h1 {
+            font-size: 1.8rem;
+            margin: 0 0 10px 0;
+            color: #d35400; /* Mission Gold 風格色 */
+        }
+        
+        p {
+            color: #7f8c8d;
+            margin: 0;
+        }
+
+        .search-wrapper {
+            position: relative;
+            max-width: 600px;
+            margin: 25px auto 0;
+        }
+
+        #searchInput {
+            width: 100%;
+            padding: 15px 25px;
+            font-size: 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 30px;
+            outline: none;
+            transition: all 0.3s ease;
+            box-sizing: border-box;
+            background: #fafafa;
+        }
+
+        #searchInput:focus {
+            border-color: #e67e22;
+            background: #fff;
+            box-shadow: 0 0 0 4px rgba(230, 126, 34, 0.1);
+        }
+
+        /* --- Grid Layout --- */
+        .color-grid {
+            display: grid;
+            /* 電腦版：自動填滿，每張卡片最小 240px */
+            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+            gap: 20px;
+        }
+
+        /* --- Card Component --- */
+        .card {
+            background: white;
+            border-radius: var(--card-radius);
+            overflow: hidden;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 12px 24px rgba(0,0,0,0.12);
+        }
+
+        /* --- Swatch (Visual) --- */
+        .swatch {
+            width: 100%;
+            aspect-ratio: var(--swatch-ratio);
+            position: relative;
+            overflow: hidden;
+            border-bottom: 1px solid #eee;
+            background-color: #eee;
+        }
+
+        .swatch::before {
+            content: '';
+            position: absolute;
+            top: 0; 
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: url('mijello-mission-gold-watercolor-chart.png');
+            background-repeat: no-repeat;
+            
+            /* 雪碧圖尺寸計算 */
+            background-size: calc(var(--sprite-cols) * 100%) calc(var(--sprite-rows) * 100%);
+            
+            /* 由 JS 傳入的變數控制位置 */
+            background-position: var(--bg-x) var(--bg-y);
+            
+            /* 放大容錯與中心點 */
+            transform: scale(var(--zoom-tolerance));
+            transform-origin: center center;
+        }
+
+        /* --- Info Section --- */
+        .info {
+            padding: 16px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .header-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .color-id {
+            font-size: 1.3em;
+            font-weight: 800;
+            color: #2c3e50;
+            letter-spacing: -0.5px;
+        }
+
+        .color-grade {
+            font-size: 0.85em;
+            font-weight: 600;
+            color: #727272;
+            padding: 3px 8px;
+            border-radius: 4px;
+        }
+
+        /* 顏料成分標籤 */
+        .pigment-info {
+            font-size: 0.8em;
+            color: #7f8c8d;
+            background: #f8f9fa;
+            padding: 4px 8px;
+            border-radius: 4px;
+            margin-top: 8px;
+            font-family: monospace;
+            border: 1px solid #eee;
+        }
+
+        .name-en {
+            font-weight: 700;
+            font-size: 1.05em;
+            color: #34495e;
+            line-height: 1.3;
+        }
+
+        .no-result {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 60px;
+            color: #bdc3c7;
+            font-size: 1.2em;
+        }
+
+        /* --- Mobile Responsive (< 768px) --- */
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            
+            header { 
+                padding: 20px 15px; 
+                margin-bottom: 20px;
+            }
+            
+            h1 { font-size: 1.5rem; }
+
+            .color-grid {
+                /* 手機版強制 2 欄，間距縮小 */
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+            }
+
+            .info { padding: 12px; }
+            .color-id { font-size: 1.1em; }
+            .name-en { font-size: 0.9em; }
+            .pigment-info { font-size: 0.7em; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Mijello Mission Gold</h1>
+        <p>Watercolor Chart (125 Colors)</p>
+        <div class="search-wrapper">
+            <input type="text" id="searchInput" placeholder="搜尋色號 (W612)、名稱 (Gold) 或顏料 (PY53)...">
+        </div>
+    </header>
+
+    <main id="gridContainer" class="color-grid"></main>
+</div>
+
+<script>
+    // Config: 5 欄 x 26 列 (共 126 色)
+    const SPRITE_COLS = 5;
+    const SPRITE_ROWS = 25;
+
+    // Data Source: 126 Colors
+    const colorData = [
+        { id: "W612", name: "Nickel Yellow Titanium", pig: "PY53", grade: "A" },
+        { id: "W521", name: "Lemon Yellow", pig: "PY3", grade: "B" },
+        { id: "W618", name: "Quinophthalone Yellow Light", pig: "PY138", grade: "D" },
+        { id: "W526", name: "Aureolin", pig: "PY3, PBr25", grade: "C" },
+        { id: "W522", name: "Permanent Yellow Light", pig: "PY154", grade: "C" },
+        { id: "W628", name: "Cobalt Yellow", pig: "PY40", grade: "H" },
+        { id: "W525", name: "Gamboge", pig: "PY154, PO73, PBr7", grade: "C" },
+        { id: "W524", name: "Indian Yellow", pig: "PY150, PY65, PBr25", grade: "B" },
+        { id: "W523", name: "Permanent Yellow Deep", pig: "PY65", grade: "B" },
+        { id: "W605", name: "Naples Yellow Deep", pig: "PY42, PY65, PO73", grade: "B" },
+        { id: "W518", name: "Yellow Orange", pig: "PO73, PY65", grade: "A" },
+        { id: "W517", name: "Orange", pig: "PO73, PY65", grade: "A" },
+        { id: "W622", name: "Autumn Orange", pig: "PO36", grade: "B" },
+        { id: "W604", name: "Red Orange", pig: "PO73", grade: "B" },
+        { id: "W603", name: "Autumn Red", pig: "PY150, PR254", grade: "C" },
+        { id: "W619", name: "Quinacridone Red", pig: "PR207", grade: "D" },
+        { id: "W575", name: "Scarlet Lake", pig: "PR112", grade: "D" },
+        { id: "W516", name: "Vermilion", pig: "PR112, PO73", grade: "A" },
+        { id: "W511", name: "Permanent Red", pig: "PR112", grade: "C" },
+        { id: "W574", name: "Permanent Red Deep", pig: "PR254", grade: "B" },
+        { id: "W573", name: "Quinacridone Cherry Red", pig: "PR209", grade: "E" },
+        { id: "W562", name: "Light Red", pig: "PBr25, PR112, PY150", grade: "B" },
+        { id: "W572", name: "Perylene Maroon", pig: "PR179", grade: "E" },
+        { id: "W513", name: "Rose Madder", pig: "PR176", grade: "E" },
+        { id: "W514", name: "Quinacridone Crimson Lake", pig: "PR202", grade: "E" },
+        { id: "W551", name: "Bright Opera", pig: "BV10, PR122", grade: "B" },
+        { id: "W597", name: "Compose Opera", pig: "PV19, PW6, PR122", grade: "D" },
+        { id: "W599", name: "Compose Rose", pig: "PR122, PW6", grade: "D" },
+        { id: "W512", name: "Quinacridone Permanent Rose", pig: "PV19", grade: "E" },
+        { id: "W556", name: "Bright Rose", pig: "BV7, BV10, PR122", grade: "C" },
+        { id: "W571", name: "Rubine", pig: "PR254, PR122", grade: "B" },
+        { id: "W515", name: "Permanent Alizarin Crimson", pig: "PV19, PR179, PR122", grade: "C" },
+        { id: "W519", name: "Quinacridone Permanent Magenta", pig: "PR122", grade: "E" },
+        { id: "W623", name: "Quinacridone Violet", pig: "PV19", grade: "D" },
+        { id: "W552", name: "Red Violet", pig: "PR122, PB29", grade: "C" },
+        { id: "W557", name: "Bright Violet", pig: "BV7, PR122, PV15", grade: "B" },
+        { id: "W598", name: "Compose Violet", pig: "PB15:3, PR122", grade: "D" },
+        { id: "W611", name: "Violet Lake", pig: "PB15:3, PR177", grade: "E" },
+        { id: "W624", name: "Dioxazine Violet", pig: "PV23", grade: "B" },
+        { id: "W553", name: "Bright Clear Violet", pig: "PV3:2, PB29, PR122", grade: "D" },
+        { id: "W632", name: "Ultramarine Violet No.2", pig: "PV15", grade: "C" },
+        { id: "W559", name: "Ultramarine Violet", pig: "PV15, PB15:3, PR122", grade: "A" },
+        { id: "W602", name: "Compose Violet Deep", pig: "PB15:3, PR122", grade: "C" },
+        { id: "W592", name: "Shadow Violet", pig: "PG7, PR122", grade: "C" },
+        { id: "W576", name: "Blue Violet", pig: "PB29, PR122", grade: "C" },
+        { id: "W608", name: "Payne's Grey", pig: "PB15:3, PV19, PBk7", grade: "A" },
+        { id: "W545", name: "Ultramarine Deep", pig: "PB29, PV15", grade: "B" },
+        { id: "W610", name: "Indanthrone Blue", pig: "PB60", grade: "E" },
+        { id: "W547", name: "Mijello Blue", pig: "PB27, PR202", grade: "E" },
+        { id: "W542", name: "Cobalt Blue No.1", pig: "PB29, PB15:3", grade: "A" },
+        { id: "W582", name: "Marine Blue", pig: "PB15:3, PG7", grade: "B" },
+        { id: "W541", name: "Cerulean Blue", pig: "PB15:3", grade: "C" },
+        { id: "W627", name: "Cobalt Violet Brilliant Light", pig: "PV102", grade: "" },
+        { id: "W614", name: "Cobalt Cerulean Blue Deep", pig: "", grade: "D" },
+        { id: "W548", name: "Manganese Blue", pig: "PB15:3, PW6", grade: "A" },
+        { id: "W549", name: "Cobalt Blue No.2", pig: "PB28", grade: "D" },
+        { id: "W581", name: "Ultramarine Light", pig: "PB29", grade: "B" },
+        { id: "W544", name: "Prussian Blue", pig: "PB27", grade: "A" },
+        { id: "W631", name: "Phthalocyanine Blue", pig: "PB15:6", grade: "D" },
+        { id: "W543", name: "Peacock Blue", pig: "PB15:3, PG7", grade: "D" },
+        { id: "W609", name: "Greenish Blue", pig: "PB15:3, PG36", grade: "D" },
+        { id: "W546", name: "Indigo", pig: "PB29, PB27, PBk7", grade: "B" },
+        { id: "W539", name: "Prussian Green", pig: "PB27, PG7", grade: "B" },
+        { id: "W583", name: "Shadow Green", pig: "PG7, PBk7", grade: "B" },
+        { id: "W537", name: "Vandyke Green", pig: "PG7, PBr25", grade: "D" },
+        { id: "W607", name: "Chromium Oxide Green", pig: "PG36, PY42, PW6", grade: "D" },
+        { id: "W616", name: "Cobalt Green Deep", pig: "PB36", grade: "D" },
+        { id: "W536", name: "Viridian", pig: "PG7", grade: "C" },
+        { id: "W584", name: "Bamboo Green", pig: "PG36", grade: "C" },
+        { id: "W590", name: "Cobalt Turquoise Hue", pig: "PB28, PY3, PW6", grade: "E" },
+        { id: "W535", name: "Hooker's Green", pig: "PG36, PBr25, PY150", grade: "B" },
+        { id: "W534", name: "Sap Green", pig: "PG36, PY150", grade: "C" },
+        { id: "W585", name: "Permanent Green No.1", pig: "PY3, PG7", grade: "B" },
+        { id: "W586", name: "Permanent Green No.2", pig: "PY3, PY65, PG7", grade: "B" },
+        { id: "W532", name: "Yellow Green", pig: "PG36, PY3", grade: "B" },
+        { id: "W587", name: "Leaf Green", pig: "PY3, PG7", grade: "B" },
+        { id: "W531", name: "Greenish Yellow", pig: "PY150, PG36, PY65", grade: "C" },
+        { id: "W533", name: "Olive Green", pig: "PG36, PY150, PR112, PBr25", grade: "C" },
+        { id: "W561", name: "Yellow Ochre No.1", pig: "PY42, PY150", grade: "A" },
+        { id: "W568", name: "Yellow Ochre No.2", pig: "PY42", grade: "A" },
+        { id: "W613", name: "Yellow Ochre Light", pig: "PBr24", grade: "A" },
+        { id: "W529", name: "Gold Brown", pig: "PBr25, PY65", grade: "B" },
+        { id: "W600", name: "Green Gold", pig: "PY150", grade: "D" },
+        { id: "W630", name: "Gold Ochre", pig: "PY42", grade: "D" },
+        { id: "W621", name: "Brown Ochre", pig: "PY42, PR102", grade: "A" },
+        { id: "W569", name: "Raw Sienna", pig: "PY42, PY65, PBr25", grade: "A" },
+        { id: "W606", name: "Raw Sienna No.2", pig: "PY42, PBr25, PBk7", grade: "A" },
+        { id: "W564", name: "Burnt Sienna", pig: "PBr25, PR112, PY150", grade: "C" },
+        { id: "W625", name: "Burnt Sienna No.2", pig: "PR102", grade: "A" },
+        { id: "W629", name: "Dark Burnt Sienna", pig: "PBr7", grade: "B" },
+        { id: "W601", name: "Indian Red", pig: "PR101", grade: "B" },
+        { id: "W565", name: "Red Brown", pig: "PBr25", grade: "D" },
+        { id: "W570", name: "Burnt Umber", pig: "PBr7, PBr25, PY150", grade: "B" },
+        { id: "W563", name: "Raw Umber", pig: "PBr7, PY65", grade: "A" },
+        { id: "W566", name: "Van Dyke Brown", pig: "PBr7", grade: "A" },
+        { id: "W567", name: "Sepia", pig: "PBr7, PBk7", grade: "A" },
+        { id: "W617", name: "Van Dyke Brown Deep", pig: "PBr29", grade: "B" },
+        { id: "W503", name: "Neutral Tint", pig: "PB27, PBk7, PR122", grade: "B" },
+        { id: "W615", name: "Cobalt Black", pig: "PBk27", grade: "C" },
+        { id: "W502", name: "Ivory Black", pig: "PBk7", grade: "A" },
+        { id: "W527", name: "Naples Yellow", pig: "PY154, PY65, PW6", grade: "A" },
+        { id: "W528", name: "Jaune Brilliant No.1", pig: "PO73, PY65, PW6", grade: "A" },
+        { id: "W520", name: "Jaune Brilliant No.2", pig: "PO73, PBr7, PW6, PY65", grade: "A" },
+        { id: "W554", name: "Shell Pink", pig: "PO73, PW6", grade: "B" },
+        { id: "W555", name: "Brilliant Pink", pig: "PR209, PW6", grade: "C" },
+        { id: "W558", name: "Lilac", pig: "PV15, PR122, PW6", grade: "A" },
+        { id: "W591", name: "Violet Grey", pig: "PV15, PR202, PR122, PW6", grade: "A" },
+        { id: "W577", name: "Lavender", pig: "PB29, PV15, PW6", grade: "B" },
+        { id: "W578", name: "Verditer Blue", pig: "PB28, PW6", grade: "B" },
+        { id: "W580", name: "Blue Grey", pig: "PB28, PW6, PB15:3", grade: "A" },
+        { id: "W579", name: "Horizon Blue", pig: "PB15:3, PY3, PW6", grade: "B" },
+        { id: "W530", name: "Compose Blue", pig: "PG36, PB15:3, PW6", grade: "A" },
+        { id: "W538", name: "Turquoise Blue", pig: "PG7, PB15:3, PW6", grade: "B" },
+        { id: "W589", name: "Cobalt Green (Hue)", pig: "PG7, PW6", grade: "C" },
+        { id: "W540", name: "Green Grey", pig: "PG36, PBr7, PW6", grade: "A" },
+        { id: "W588", name: "Emerald Green", pig: "PY3, PG7, PW6", grade: "B" },
+        { id: "W593", name: "Melon Green", pig: "PG7, PY3, PW6", grade: "A" },
+        { id: "W504", name: "Davy's Grey", pig: "PY3, PBk7, PW6, PB27", grade: "A" },
+        { id: "W506", name: "Yellow Grey", pig: "PY154, PBk7, PW6, PBr7", grade: "A" },
+        { id: "W505", name: "Grey Of Grey", pig: "PBk7, PW6, PB60", grade: "B" },
+        { id: "W501", name: "Chinese White (Transparent)", pig: "PW6", grade: "A" },
+        { id: "W507", name: "Titanium White (Opaque)", pig: "PW6", grade: "C" },
+        { id: "W595", name: "Bluish Pearl", pig: "PW6", grade: "F" },
+        { id: "W596", name: "Yellowish Pearl", pig: "PW6", grade: "F" },
+        { id: "W626", name: "Cobalt Cerulean Blue", pig: "PB35", grade: "G" }
+    ];
+
+    const gridContainer = document.getElementById('gridContainer');
+    const searchInput = document.getElementById('searchInput');
+
+    // Helper: Compute Sprite CSS Variables
+    const getSpriteStyle = (index) => {
+        const row = Math.floor(index / SPRITE_COLS);
+        const col = index % SPRITE_COLS;
+        
+        // CSS Sprite Percentage Formula
+        const xPos = (col / (SPRITE_COLS - 1)) * 100;
+        const yPos = (row / (SPRITE_ROWS - 1)) * 100;
+
+        return `--bg-x: ${xPos}%; --bg-y: ${yPos}%;`;
+    };
+
+    // Helper: Escape HTML
+    const escapeHTML = (str) => {
+        if (!str) return '';
+        return str.replace(/[&<>"']/g, 
+            tag => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[tag]));
+    };
+
+    // Render Logic
+    const renderList = (data) => {
+        if (!gridContainer) return;
+        gridContainer.innerHTML = '';
+
+        if (data.length === 0) {
+            gridContainer.innerHTML = '<div class="no-result">沒有找到符合的顏料</div>';
+            return;
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        data.forEach((color, index) => {
+            // 計算原始資料中的索引位置，確保搜尋時雪碧圖不會跑掉
+            const originalIndex = colorData.findIndex(c => c.id === color.id);
+            
+            const card = document.createElement('article');
+            card.className = 'card';
+
+            card.innerHTML = `
+                <div class="swatch" style="${getSpriteStyle(originalIndex)}"></div>
+                <div class="info">
+                    <div class="header-row">
+                        <span class="color-id">${escapeHTML(color.id)}</span>
+                        ${color.grade ? `<span class="color-grade">(${escapeHTML(color.grade)})</span>` : ''}
+                    </div>
+                    <div>
+                        <div class="name-en">${escapeHTML(color.name)}</div>
+                        <div class="pigment-info">${escapeHTML(color.pig) || 'No Pigment Info'}</div>
+                    </div>
+                </div>
+            `;
+            fragment.appendChild(card);
+        });
+
+        gridContainer.appendChild(fragment);
+    };
+
+    // Search Handler
+    const handleSearch = (e) => {
+        const query = e.target.value.toLowerCase().trim();
+        const filtered = colorData.filter(item => 
+            item.id.toLowerCase().includes(query) || 
+            item.name.toLowerCase().includes(query) || 
+            item.pig.toLowerCase().includes(query)
+        );
+        renderList(filtered);
+    };
+
+    // Init
+    document.addEventListener('DOMContentLoaded', () => {
+        renderList(colorData);
+        searchInput.addEventListener('input', handleSearch);
+    });
+</script>
+
+</body>
+</html>
